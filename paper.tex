@@ -1,11 +1,12 @@
 \documentclass[11pt]{article}
 \usepackage[margin=1in]{geometry}
 \usepackage{amsmath,amssymb,amsthm,hyperref}
+\hypersetup{pdftitle={Mistake-driven streaming search for small circuits},pdfsubject={MCSP-135, v0.3.0},hidelinks}
 \newtheorem{theorem}{Theorem}
 \newtheorem{lemma}[theorem]{Lemma}
 \title{Mistake-driven streaming search for small circuits\\[3pt]\large Minimizing a simultaneous isolation certificate}
 \author{Research draft coordinated by Dmitry Khanukov}
-\date{14 December 2026 \quad v0.2.0}
+\date{14 December 2026 \quad v0.3.0}
 \begin{document}
 \maketitle
 \begin{abstract}
@@ -13,19 +14,22 @@ We give a deterministic one-pass reduction for exact threshold circuit search.
 A short majority list predicts a whole table. To select the list we minimize
 a hash range shared by all disagreement sets after taking Cartesian powers.
 This avoids estimating the number of surviving circuits. An archive of failed
-predictions supports random access and exact final synthesis. The resource
-of interest is the number of decision calls at polynomial local cost.
+predictions supports random access and exact final synthesis. Lean verifies
+the binary controller, at most $2094nL^2$ answers for code length $L$,
+the two quantified blocks of a fixed oracle, communication and decoder
+gate bounds. The uniform circuit compiler and the work-tape time analysis
+are mathematical arguments outside the formal proof.
 \end{abstract}
 \section{Model}
-Given unary $s\ge n\ge1$, read $N=2^n$ bits in increasing binary address
+Given unary parameters $s\ge n\ge1$, read $N=2^n$ bits in increasing binary address
 order. Use free inputs and constants, arbitrary fanout, binary AND and OR,
 unary NOT, counting gates. Number constants first, then inputs and gates in
 topological order. With $w=\lceil\log_2(n+s+2)\rceil$ use $w$ bits each
 for gate count and output and $s$ slots of two operation bits and two
-$w$-bit operands. Reserve one tag, require zero unused slots and unary
-second operands, reject invalid references. Thus $L=2w+s(2+2w)$.
+$w$-bit operands. Reserve one tag. Require zeros in unused slots and in the second
+operand of NOT. Reject invalid references. Thus $L=2w+s(2+2w)$.
 Distinct codes have separate votes. All logarithms below are binary.
-\begin{theorem}
+\begin{theorem}[Uniform reduction, paper proof]
 A uniform deterministic machine returns a valid code of size at most $s$
 computing the table or reports that none exists. It uses at most $3L+1$
 predictor attempts and one final search, $O(nL^2)$ decision calls to
@@ -33,8 +37,9 @@ $\Sigma_2$ circuit truth, polynomial query length and work space in $(n,s)$,
 and $N\,\mathrm{poly}(n,s)$ time. During live phases the processed prefix
 has an oracle-free polynomial-time random-access decoder.
 \end{theorem}
-The argument extends to nonempty polynomial-time recognizable families
-of polynomial-length codes with polynomial-time evaluation.
+The same argument works for any nonempty family of codes of polynomial
+length with efficient recognition and evaluation. All formal results use
+the gate encoding above.
 \section{Choosing a predictor}
 Let $V$ contain valid codes consistent with recorded mistakes, $m=|V|>0$.
 For an odd list of $K=256(n+1)+1$ members of $V$ with repetitions, let
@@ -88,11 +93,37 @@ the counterexample of Lemma 3 in the universal block. Extend the prefix
 by zero whenever feasible, one otherwise. Only the $KL$ list bits are
 recovered. Matrices may change between questions. This costs at most
 $1+\lceil\log(D+2)\rceil+KL$ calls per attempt.
-Unroll loops over slots, mistakes, matrices, rows and tuples. Select
-earlier wires by multiplexers, test each stored example, compute matrix
-products by AND and parity trees. All loops have polynomial bounds,
-including $hkD$ matrix bits and $(h+1)D+n$ challenge bits.
-No query enumerates the address space.
+Here are details of the uniform compilation. Hardwire the header,
+exceptions, prefix and any supplied archive. For a range question bounded
+by $j$, introduce $j+1$ selector bits. Check that exactly one is set and
+form the disjunction over $k=0,\ldots,j$ of the corresponding selected
+tests. Use one list and a rectangular $h$ by $j$ by $D$ bank of matrix
+bits. Test $k$ uses the first $k$ rows per matrix. This also handles
+$k=0$ with empty products of equality tests. The universal block,
+$n+(h+1)D$ bits, is common to all cases. Thus the selector is fixed
+before any challenge is seen.
+
+For each code, compare its gate count against $s$. Unroll $s$ slots.
+For an active slot select wires by comparing operand fields with each
+available wire number and OR-ing the matching values. Require legal
+indices and tags, test the reserved operand of NOT, and check zero bits
+on every inactive slot. Check the output index against the actual
+gate count. Reuse this evaluator at the challenge address and at each
+stored exception, using at most $1+3L$ evaluations per code. Unroll the
+disagreement check on $t$ codes for each of $h+1$ tuples and on the
+$K$ list members. For each matrix compare at most $j$ pairs of row
+parities on $D$ bits. XOR uses a constant number of gates. Reject
+precisely when the target and all its indicated distinct rivals qualify
+and all indicated images coincide. All validity and prefix conditions
+for the guessed list are imposed separately. This checks Lemma 3 with
+no enumeration of addresses or surviving circuits.
+
+Every loop here has polynomial extent and nesting depth bounded by a
+constant. Enumerate the gates in construction order, using a table of
+wire numbers of logarithmic width in the final gate count. Sequential
+scans of this table for each operand still take polynomial total time.
+A fixed prefix query omits the selector. A live query uses just one code
+and the exception tests. The last query uses the decoder below.
 
 Start with no exceptions. Build a predictor. On a correct prediction retain
 it unchanged. On a mistake at $i$, store the old list, $i$ and actual bit,
@@ -109,9 +140,10 @@ the invariant even for empty intervals. Fold cuts backwards using equality
 and less-than tests and two multiplexers per cut. Each list costs at most
 $Ks+2K^2$ gates by computing the threshold for at least $j$ votes among
 the first $i$ from the preceding row with one AND and one OR per cell.
-Comparisons with constants and selection cost at most $20n+20$ per cut
-by tracking equality and strict order from the high end. Thus
-$(3L+1)(Ks+2K^2+20n+20)$ gates suffice, with polynomial encoding length.
+Write $P=Ks+2K^2$. Equality and strict order against a fixed cut
+can be updated together with at most four gates per bit. A multiplexer
+uses at most four gates. Thus a decoder with at most $3L$ cuts uses
+at most $P+3L(P+4n+8)$ gates. Section 4 gives the formal guarantee.
 
 Finally ask whether some valid code agrees with the decoder everywhere
 and recover it by prefix fixing in at most $L+1$ calls. This gives exactly
@@ -180,13 +212,80 @@ still have a rival, since each began with at most $2^k/2$ rivals.
 Repeat for $h$ matrices. Fewer than $2^h$ initial tasks ensure none remain.
 For singleton spaces every nonempty sample votes correctly.
 
-\paragraph{Verification boundary.}
-Theorem 5 concerns the typed decision tree and its concrete finite
-semantics. The uniform compilation into a fixed circuit-truth language,
-its bit-level machine costs, work-tape simulation and the decoder gate
-estimate in Theorem 1 are paper proofs. The next two sections are also
-paper proofs. Exhaustive enumeration is unsuitable for measuring the
-oracle-machine running time.
+\begin{theorem}[Binary controller and query tape]
+For $1\le n\le s$ and every $N$-bit table, a single deterministic
+transition function with a fixed binary decision language empties the
+input and halts with the exact answer of Theorem 5. There is a polynomial
+bound $E(n,s)$ such that the run uses at most $5(N+E)$ transitions,
+at most $2094nL^2$ answers, and at most $E$ persistent state and pending
+or transmitted query bits in total at any instant, apart from finite
+control. The sum of the two quantified widths is polynomial in the
+length of any query string. Every valid archive of at most $3L$ cuts
+admits a valid binary random-access circuit code of polynomial length
+with at most $P+3L(P+4n+8)$ gates.
+For $s=2^{\lceil\sqrt n\rceil}$ and every fixed natural $m$, eventually
+$E(n,s)^m < N$.
+\end{theorem}
+
+\noindent The Lean roots are \texttt{MCSP.endToEnd},
+\texttt{MCSP.fixedWidths} and \texttt{MCSP.endToEndSmall}.
+One local instruction counts as a transition, including evaluation of
+a panel or the packing of a state. Each query also has a write phase,
+a one-step answer and an erasure phase. The fuel and call counters
+in the proof are external to the controller.
+
+\paragraph{Binary semantics.}
+Encode $n,s$ in unary, followed by a two-bit tag and the relevant
+fields. Addresses use $n$ bits. Variable-length fields have bounded
+length prefixes. The legal encodings round-trip. For every string $z$
+including malformed ones, the total parser defines block lengths
+$Y(z),U(z)$ and a Boolean test $T_z$. The language accepts exactly if
+\[
+ \exists y\in\{0,1\}^{Y(z)}\;\forall u\in\{0,1\}^{U(z)}
+ \quad T_z(y,u)=1.
+\]
+The range witness decodes a bounded integer $k$, then a list and $h$
+matrices with $k$ rows each. Unused trailing witness bits are ignored.
+Each legal object has a padded encoding and every block decodes to an
+object in its domain. This gives equivalence with the four finite tests.
+The block lengths are polynomial in $n+s+2$ and the two unary headers
+ensure $n+s\le |z|$. Formal block lengths concern the binary language.
+The selector construction in Section 3 may use a different encoding.
+
+\paragraph{One execution.}
+The controller retains either a stream state, restart state, bisection
+interval, list prefix, final check, output prefix or halt record. Their
+bit encodings round-trip on reachable states. The input instruction
+sees only the next bit or EOF. A decreasing rank gives
+$5(N+C)$ local steps for $C=2094nL^2$. A query of length $b$ replaces
+one step by $2b+3$ steps. The input stays fixed while the request is
+copied to the port and the answer returned. The old control record is
+retained until the last erasure so no continuation has to be stored.
+With $Q$ the query length bound, the additional cost is at most
+$(2Q+2)C$. The explicit sum $E$ in \texttt{Growth.envelope} includes
+$C,Q$, both block bounds, storage bounds, $(2Q+3)C$, the decoder gate
+bound and $CQ$. Each summand has a polynomial majorant. For
+$r=\lceil\sqrt n\rceil\ge4$ we have $n\le r^2\le 2^r$. Hence any fixed
+power of the majorant is eventually below $2^{(r-1)^2}$.
+
+\paragraph{Decoder and verification boundary.}
+The gate proof builds a directed acyclic graph of Boolean functions.
+Each new wire uses only inputs, constants or previously available wires.
+It verifies evaluation, threshold counting, comparisons and selection.
+The serialization proof numbers available wires, appends a legal slot
+per gate, and fills the unused tail with zeros. The original parser
+returns the decoder value at every address. This establishes existence
+of a legal code, with a polynomial bound on its length.
+
+Theorem 6 leaves
+two obligations for the full machine claim of Theorem 1. One is to
+compile all local oracle tests to ordinary circuit descriptions with
+verified polynomial construction cost. The other is to simulate each
+local controller operation on a work tape with verified time and scratch
+bounds. The finite reference evaluates quantified blocks exhaustively.
+Its runtime cannot be charged as polynomial. Sections 5 and 6 are
+mathematical arguments outside the verification.
+
 \section{What the mistake rate means}
 For $s=2^{\lceil\sqrt n\rceil}$ and large $n$ the optimal worst-case
 deterministic mistake count on realizable tables is $\Theta(s\log s)$.
@@ -245,23 +344,35 @@ case retains constant success. For logarithmic advice take the union over
 polynomially many runs. This contradicts the stated PRF assumption.
 
 \section{Context and limits}
-Littlestone's mistake framework and Bshouty et al.'s randomized exact
-learning with NP and equivalence queries are close antecedents.
+Littlestone's mistake framework \cite{l} and the learning algorithms
+of Bshouty et al.\ \cite{b} are close antecedents. The latter include
+randomized learning with NP and deterministic learning with a third-level
+oracle, both with equivalence queries.
 Here the stream never supplies a global equivalence test. McKay, Murray
-and Williams, Algorithm 1, merge successive blocks of order $s\log s$,
+and Williams \cite{m}, Algorithm 1, merge successive blocks of order $s\log s$,
 with stronger local resource guarantees and support for oracle circuits.
-We trade these guarantees for few decision calls. Isolation uses classical
-hashing ideas from approximate counting. Priority for this combination
-remains open. The precise scope of the Lean proof is given in Section 4.
+The resource optimized here is the number of decision calls. Isolation uses classical
+hashing ideas from approximate counting and isolation \cite{s,i}.
+The probabilistic estimates use \cite{h}.
+
+Two related drafts in the same project overlap with the search result.
+\href{https://github.com/khanukov/mcsp136}{MCSP-136} also uses voting
+lists and second-level queries.
+\href{https://github.com/khanukov/mcsp138}{MCSP-138} uses a proper
+median predictor and has a quadratic deterministic call bound in its
+model. The focus here is the minimum simultaneous isolation range
+and its verified binary implementation. We make no priority, optimal
+query complexity or complexity class separation claim.
 AI assistance was used in derivation, writing and code.
 \small
 \begin{thebibliography}{9}
 \bibitem{l} N. Littlestone. Learning quickly when irrelevant attributes abound. Machine Learning 2 (1988).
 \bibitem{b} N. Bshouty, R. Cleve, R. Gavald\`a, S. Kannan and C. Tamon.
-Oracles and queries that are sufficient for exact learning. JCSS 52 (1996).
+Oracles and queries that are sufficient for exact learning. JCSS 52 (1996), 421--433. \url{https://doi.org/10.1006/jcss.1996.0032}
 \bibitem{m} D. McKay, C. Murray and R. Williams.
 Weak lower bounds on resource-bounded compression imply strong separations of complexity classes. STOC 2019. \url{https://doi.org/10.1145/3313276.3316396}
 \bibitem{s} L. Stockmeyer. On approximation algorithms for \#P. SIAM J. Comput. 14 (1985).
+\bibitem{i} M. Sipser. A complexity theoretic approach to randomness. STOC 1983, 330--335.
 \bibitem{h} W. Hoeffding. Probability inequalities for sums of bounded random variables. JASA 58 (1963).
 \end{thebibliography}
 \end{document}

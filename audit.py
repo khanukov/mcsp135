@@ -13,12 +13,12 @@ for path in sources:
             assert stack.pop() == line.split()[1]
         if line.startswith("theorem "):
             theorems.append(".".join(stack + [line.split()[1]]))
-        if re.search(r"\b(axiom|sorry|admit|unsafe|native_decide|implemented_by|extern)\b",line.split("--")[0]):
+        if re.search(r"\b(axiom|sorry|admit|partial|unsafe|native_decide|implemented_by|extern)\b",line.split("--")[0]):
             raise SystemExit(f"review required in {path}: {line}")
     assert not stack, path
 with tempfile.TemporaryDirectory() as tmp:
     file = Path(tmp) / "Review.lean"
-    file.write_text("import MCSP.Online\n" + "".join("#print axioms " + t + "\n" for t in theorems))
+    file.write_text("import MCSP.Verified\n" + "".join("#print axioms " + t + "\n" for t in theorems))
     out = subprocess.check_output(["lake","env","lean","-DwarningAsError=true",str(file)],text=True)
 print(out,end="")
 for name in theorems:

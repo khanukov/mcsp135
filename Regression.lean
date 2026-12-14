@@ -1,4 +1,4 @@
-import MCSP.Online
+import MCSP.Verified
 open MCSP
 -- NOT input zero. The output wire is 3.
 #guard parse 1 1 [false,true,true,true,true,false,true,false,false,false] 0 == some true
@@ -16,3 +16,37 @@ open MCSP
     [false,false] [[false,false],[true,false],[false,true]] == true
 #guard Streaming.finiteTruth 1 1 (.live [(0,false),(0,true)]) == false
 #guard Streaming.finiteTruth 1 1 (.live [(0,true),(1,false)]) == true
+
+-- Fixed-language checks with a tiny existential block. No enumeration
+-- of the full matrix block is needed for these concrete examples.
+open MCSP.Binary MCSP.Driver
+#guard Binary.accepts (encode 1 1 (.live [(0,false),(0,true)])) == false
+#guard Binary.accepts (encode 1 1 (.live [(0,true),(1,false)])) == true
+def panel0 := List.replicate (K 1 * size 1 1) false
+#guard Binary.accepts (encode 1 1 (.finish [] panel0 (List.replicate 10 false))) == true
+#guard Binary.accepts (encode 1 1 (.finish [] panel0 (List.replicate 10 true))) == false
+#guard (fixed (encode 1 1 (.build [] (.prefixQ 0 [])))).yes == K 1 * size 1 1
+#guard (fixed (encode 1 1 (.build [] (.below 0)))).yes == K 1 * size 1 1 + 1
+#guard (Driver.trace 1 1 [false,true] 1).1 ==
+  Driver.pack 1 1 (.range 0 [] 0 (Streaming.dim 1 1 + 1) (Streaming.rounds 1 1))
+#guard (stepBits Binary.accepts 1 1 (pack 1 1 (.wait (.live 0 [] panel0))) [false,true]).1 ==
+  pack 1 1 (.wait (.live 1 [] panel0))
+#guard (stepBits Binary.accepts 1 1 (pack 1 1 (.wait (.live 1 [] panel0))) [true]).1 ==
+  pack 1 1 (.check 2 [(1,true,panel0)])
+#guard (stepBits Binary.accepts 1 1 (pack 1 1 (.wait .dead)) [false,true]).2.1 == [true]
+#guard (stepBits Binary.accepts 1 1 (pack 1 1 (.wait .dead)) []).1 == pack 1 1 (.halt none)
+
+-- The first request writes one bit per tick, pauses the input, and answers once.
+def firstZ := Driver.startBits 1 1
+def firstQ := encode 1 1 (.live [])
+def portTrace : Nat → Device.State
+  | 0 => .ready firstZ [false,true]
+  | t+1 => Device.tick 1 1 (portTrace t)
+#guard Device.charge (portTrace firstQ.length) == 0
+#guard Device.charge (portTrace (firstQ.length+1)) == 1
+#guard (match portTrace (firstQ.length+2) with
+   | .clear z bs w b => z == firstZ && bs == [false,true] && w.reverse == firstQ && b
+   | _ => false)
+#guard (match portTrace (2*firstQ.length+3) with
+   | .ready z bs => z == (Driver.trace 1 1 [false,true] 1).1 && bs == [false,true]
+   | _ => false)

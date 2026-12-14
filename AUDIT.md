@@ -1,13 +1,16 @@
-# Proof ledger for v0.2.0
+# Proof ledger for v0.3.0
 
-The primary declaration is MCSP.Streaming.main in MCSP/Online.lean.
-Its only input hypotheses are 0 < n, n ≤ s and bs.length = 2^n.
-The output is a conjunction of path compactness, a numerical decision-call
-bound, and exact witness or rejection semantics. Standard Lean foundations
-are propext, Classical.choice and Quot.sound. The choice dependency comes
-from an intermediate proposition-valued oracle interpretation. The final
-oracle finiteTruth is executable and finiteCorrect proves equality.
-No claim is made of a choice-free derivation.
+The main statement is [MCSP.endToEnd](MCSP/Verified.lean). Its input
+conditions are 0 < n, n ≤ s and bs.length = 2^n. The predicate integrated
+expands to a bounded run from the initial packed state to a halt with empty
+input. Success includes legality and bitwise agreement under the parser.
+Rejection excludes every legal agreeing code. The resource envelope and
+the length of a decoder code have a common polynomial majorant.
+
+The only axioms used are propext, Classical.choice and Quot.sound or
+subsets thereof. Choice appears in an intermediate proposition-valued
+oracle interpretation. The final finite predicate is explicit and total.
+The argument makes no choice-free claim.
 
 | Paper component | Checked declarations | Scope |
 |---|---|---|
@@ -21,32 +24,68 @@ No claim is made of a choice-free derivation.
 | Quantified query semantics | Finite.boundedSpec, finiteCorrect | Four query forms with finite existential and universal ranges and local predicates |
 | Size and count | Bounds.compactQueries, boundedMCSP | Field bounds on the executed path and 2094 n L² calls |
 | Theorem 5 | Online.main, onlineEq, checkedSpec | One-symbol transitions, complete answer and separate malformed-length handling |
+| Binary serialization | Codec.encoding, compiled | Round-trip for compact queries and surjectivity of padded blocks |
+| Binary oracle | Blocks.twoBlocks, blocksCorrect, interface, bitSearch | One language, pointwise equality to finiteTruth and a bound on written bits |
+| Protocol and state | Registers.registers, Tape.ioTheorem | Persistent registers and a separate port simulation of the decision tree |
+| Decoder gate count | Gates.randomAccess | A panel costs P = Ks + 2K² gates. Each cut adds at most P + 4n + 8 gates |
+| Concrete decoder code | Serialize.serialize, encodedDecoder, decoderLength | Numbers legal operands, adds zero padding and proves exact parsing for every address |
+| Control flow | Controller.direct, Memory.memory, machineSpec | First-order modes, live configuration invariant, binary control records, query count and termination |
+| Combined trace | Integrated.one, iterate, complete | Every write and erasure on the binary controller run, with bounds throughout |
+| Polynomial and subpower bounds | Growth.polyEnvelope, subpower, Verified.squareBound | Explicit arithmetic including the specialization r = ceil(sqrt(n)), s = 2^r |
+| Theorem 6 | Verified.endToEnd, endToEndSmall, fixedWidths | Exact answer, combined run, polynomial resources, bit-coded decoder and block widths on arbitrary strings |
 
-The first part of each declaration reference denotes the source file under
-MCSP/. Actual namespaces and axiom lists appear in verification.txt.
-MCSP.lean is the original abstract model. Proof.mcsp is a separate short-list
-enumeration reference. The final theorem uses the hash-selected predictor
-and the explicit predicate finiteTruth. It does not depend on assuming Good.
+The first component of each reference above is the file in MCSP/.
+[verification.txt](verification.txt) lists fully qualified names.
+MCSP.lean contains the initial abstract model. Proof.mcsp is an additional
+short-list enumeration reference. The main theorem uses the hash-selected
+predictor. The separate checkedSpec result handles malformed table lengths.
+The resource bounds on the combined run assume the specified input length.
 
-## Remaining machine-level obligations for Theorem 1
+## What the clocks count
 
-1. Specify a bit serialization for the typed queries and construct a uniform
-   compiler to one fixed quantified Boolean circuit language. Prove that its
-   circuit evaluation agrees with matrixTest, consistency and the decoder.
-2. Verify the compiler size and construction time, including the comparison,
-   selection and majority gates. Bound the decoder's gates and work per read.
-3. Refine the typed program to a pausable input and a work/query tape with
-   explicit small-step semantics. Charge query writes, erasure, traversal and
-   updates. Prove polynomial space and N times polynomial total time.
-4. Separately formalize the sharp lower rate and the conditional transfers
-   in Sections 5 and 6 before describing the entire paper as checked.
+A ready step decodes the packed state and executes one local action. An input
+action sees EOF or one bit. A query action sets up the pending bit string.
+The write and clear modes leave the stream untouched. The device sends one
+bit per step, receives the answer once, clears one bit per step and resumes
+from the old state and the reply. A request of b bits costs 2b+3 steps.
+Run records a bound at every state, including while a request is split
+between the pending bits and the query stack. Only the answer transition
+adds one to the call count.
 
-The decision tree charges one call per answer. Evaluating finiteTruth by
-enumeration on a conventional machine is not a polynomial-time procedure.
-Its quantifier domains are represented by lists. The leaf predicates check
-individual candidates, tuples and rivals without enumerating version spaces.
-No hidden complexity axiom licenses the transition from these predicates to
-the costed tape model.
+The fixed binary oracle parses unary parameters and a two-bit tag. Its
+test inspects individual candidate codes, tuples, matrices and rivals.
+The block lengths are polynomial even for malformed requests. No efficiency
+claim follows from evaluating the quantified blocks by enumeration.
+
+## Outstanding obligations
+
+1. **Uniform circuit truth.** Implement a compiler from the four tests to
+   ordinary quantified Boolean circuit descriptions. Prove correctness
+   under existential and universal quantification, polynomial output length
+   and polynomial uniform construction time. The code for the archive decoder
+   has a proved existence and size bound. This leaves the tests with variable
+   code, matrix and challenge bits, and a costed construction procedure.
+2. **Work tape.** Refine every local instruction, including state decoding,
+   prediction, request generation and re-encoding, to a work-tape computation.
+   Bound its scratch space and time. Compose those bounds with the verified
+   run to obtain polynomial space and 2^n times polynomial time for Theorem 1.
+3. **Further results.** The sharp worst-case mistake rate and conditional
+   transfers in Sections 5 and 6 have paper proofs only. The PRF and predictor
+   implications explicitly assume their respective antecedents.
+
+## Reproducibility audit
+
+The command bash verify.sh checks 241 explicitly named theorems with
+#print axioms and rejects unapproved dependencies. The replay script flattens
+the complete module import graph in dependency order to avoid collisions
+between private auxiliary names. It recompiles from source and uses
+Lean.Environment.replay over a fresh Init and Std environment, checking
+the presence of the main roots. Generated declarations marked unsafe or
+partial are excluded by this second pass. Their count is reported. The
+source audit rejects unsafe or partial declarations in the proof files.
+Replay uses the Lean kernel of the pinned toolchain, so it supplies no
+independent implementation of type theory. The tests in Regression.lean
+and checks.py are additional examples and do not enter the proof.
 
 ## Falsification cases
 
@@ -68,7 +107,7 @@ the costed tape model.
 |---|---|---|---|
 |[Bshouty et al.](https://www.cs.upc.edu/~gavalda/papers/OraclesAndQueries.pdf)|Randomized exact learning, NP and equivalence queries|Polynomial, global counterexamples|Expected polynomial time, larger hypotheses allowed|
 |[McKay–Murray–Williams, Algorithm 1](https://people.csail.mit.edu/rrw/MCSP-MKTP-stoc19.pdf)|One pass, threshold s, also oracle circuits|Blocks of 100 s log s bits, short third-level reduction|Near-linear in s space and query length up to logs, near-linear in table length times a size factor|
-|This draft|Ordinary circuits, threshold s, one pass|O(L) builds, O(nL²) second-level bits|N poly(n,s) time, polynomial query length and space, exact witness or rejection|
+|This draft|Ordinary circuits, threshold s, one pass|O(L) builds, O(nL²) binary oracle answers|N poly(n,s) time, polynomial query length and space, exact witness or rejection|
 
 To replay the block argument, retain a circuit agreeing with all completed
 blocks. Merge it with the next block by searching for a bounded circuit
@@ -80,9 +119,18 @@ of novelty. With s = 2^ceil(sqrt(n)) the new call bound is subpolynomial
 in N, while the block schedule still has N^(1-o(1)) phases on positive
 tables. There is no corresponding lower bound on other algorithms.
 
-The candidate contribution is the combination of deterministic simultaneous
-isolation, sparse calls and exact stream reconstruction. Approximate halving,
-hashing and diagonalization have substantial prior art. Search coverage
-was targeted, not exhaustive. The source flags another second-level
-construction (MCSP-136). Compare both before claiming priority or submitting
-separately. A joint paper is preferable if the resource guarantees coincide.
+The most specific candidate contribution is minimization of a shared
+isolation range over voting lists, including the exact binary implementation
+and resource analysis. The literature review was targeted. It establishes
+no priority claim. The isolation idea is related to Sipser's 1983 work
+and approximate counting.
+
+## Companion drafts
+
+[MCSP-136](https://github.com/khanukov/mcsp136) also studies sparse
+second-level queries with voting panels. [MCSP-138](https://github.com/khanukov/mcsp138)
+uses a proper median predictor and reports a deterministic O(L²) call bound
+in its model. These drafts make a standalone claim of the best call count
+inappropriate. A joint presentation should compare access models, the
+construction of the predictor and the size of the quantified tests. Separate
+deposits should cross-reference each other and explain the overlap.

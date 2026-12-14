@@ -1,5 +1,5 @@
 name = "mcsp135"
-version = "0.2.0"
+version = "0.3.0"
 defaultTargets = ["MCSP"]
 [[lean_lib]]
 name = "MCSP"
