@@ -1,41 +1,66 @@
-# Proof ledger and adversarial review
+# Proof ledger for v0.2.0
 
-Based on the supplied MCSP-135 research sketch. This is a reconstruction
-and internal audit, with no independent referee certification.
+The primary declaration is MCSP.Streaming.main in MCSP/Online.lean.
+Its only input hypotheses are 0 < n, n ≤ s and bs.length = 2^n.
+The output is a conjunction of path compactness, a numerical decision-call
+bound, and exact witness or rejection semantics. Standard Lean foundations
+are propext, Classical.choice and Quot.sound. The choice dependency comes
+from an intermediate proposition-valued oracle interpretation. The final
+oracle finiteTruth is executable and finiteCorrect proves equality.
+No claim is made of a choice-free derivation.
 
-|Claim|Location or declaration|Scope|
+| Paper component | Checked declarations | Scope |
 |---|---|---|
-|Table archive and cut boundaries|past, decode, success|Lean, arbitrary finite bit lists and natural addresses|
-|No premature rejection|survives|Lean, any member agreeing on all remaining positions|
-|Exact output relation|exactSearch|Lean, each accepted member iff it matches the input and belongs to the original list|
-|Worst-case errors including emptying|budget, mistakes|Lean, cost recurrence, nonempty initial list, positive L, length at most 2^L and Good|
-|Concrete full vote|splitCount, voteGood, voteBound|Lean, no shrink hypothesis needed for this exponential implementation|
-|Approximate majority and hash selection|Lemmas 2–4|Paper only, Hoeffding and elementary isolation|
-|Circuit encoding, PH queries, prefix recovery, tape and gate costs|Sections 1–3|Paper only|
-|Sharp realizable rate and conditional transfers|Sections 4–5|Paper only, PRF assumption explicit|
+| Gate evaluator and code legality | Proof.parseTotal, constantValid, inPool | Explicit syntax with zero padding, constants, earlier references and gate count |
+| Lemma 2 | Proof.shortMajority, sample, gap | Integer conditional averaging replaces Hoeffding. Votes count multiplicity |
+| Lemma 3 | Hash.halfRows, pickMatrix, isolate, completeCert | Simultaneous existence via repeated halving of collision pairs |
+| Lemma 3 converse | Hash.tickets, capacity, soundCert, universalBlock | Injection into matrix/image pairs and independent rivals |
+| Lemma 4 | Hash.margin, Oracle.powerDistinct, leastGood, Queries.generalLeast | Includes singleton case and preserves distinct code identities |
+| Bit recovery | Queries.recoverSpec, bisectSpec, programSpec | Exact prefix and range queries with counters |
+| Phase and final synthesis | Streaming.phase, finishSpec, streamSpec | Concrete packed predictor, active intervals, rejection and witness recovery |
+| Quantified query semantics | Finite.boundedSpec, finiteCorrect | Four query forms with finite existential and universal ranges and local predicates |
+| Size and count | Bounds.compactQueries, boundedMCSP | Field bounds on the executed path and 2094 n L² calls |
+| Theorem 5 | Online.main, onlineEq, checkedSpec | One-symbol transitions, complete answer and separate malformed-length handling |
 
-Lean lists store evaluations with multiplicity. They do not track code
-identifiers or parse gates. The acceptance relation specifies possible
-outputs without implementing bit recovery. The cost recursion mirrors run
-but is not a verified instruction counter. The mathematical scan continues
-through empty lists using a total builder. The executable run stops on
-emptying and success links it to scan. No machine-complexity claim is
-kernel checked. The axioms printed locally were propext and Quot.sound only.
+The first part of each declaration reference denotes the source file under
+MCSP/. Actual namespaces and axiom lists appear in verification.txt.
+MCSP.lean is the original abstract model. Proof.mcsp is a separate short-list
+enumeration reference. The final theorem uses the hash-selected predictor
+and the explicit predicate finiteTruth. It does not depend on assuming Good.
 
-## Potential failure modes
+## Remaining machine-level obligations for Theorem 1
 
-* A surviving space may contain no exact witness. See the zero-error
-  negative example in section 3. Test membership against the full decoder.
-* One shared rival for every matrix is insufficient. With 00,01,10 and
-  two coordinate projections, 00 has two different rivals but no joint one.
-* The minimum range must be over all lists. A large feasible range alone
-  could certify a poor predictor. The zero-disagreement case needs separate handling.
-* The original counting route can be bypassed. Even grants of multiplicative
-  estimates within 65/64 give a ratio factor at most (65/64)^2 and additive
-  error below 1/16. This arithmetic alone supplies no uniform oracle algorithm.
-* Anonymous codes with repeated evaluations are weighted separately.
-  The finite suite exercises first and final cuts, emptying, duplicates and
-  zero-error negatives. Malformed code and length parsing remain paper-only.
+1. Specify a bit serialization for the typed queries and construct a uniform
+   compiler to one fixed quantified Boolean circuit language. Prove that its
+   circuit evaluation agrees with matrixTest, consistency and the decoder.
+2. Verify the compiler size and construction time, including the comparison,
+   selection and majority gates. Bound the decoder's gates and work per read.
+3. Refine the typed program to a pausable input and a work/query tape with
+   explicit small-step semantics. Charge query writes, erasure, traversal and
+   updates. Prove polynomial space and N times polynomial total time.
+4. Separately formalize the sharp lower rate and the conditional transfers
+   in Sections 5 and 6 before describing the entire paper as checked.
+
+The decision tree charges one call per answer. Evaluating finiteTruth by
+enumeration on a conventional machine is not a polynomial-time procedure.
+Its quantifier domains are represented by lists. The leaf predicates check
+individual candidates, tuples and rivals without enumerating version spaces.
+No hidden complexity axiom licenses the transition from these predicates to
+the costed tape model.
+
+## Falsification cases
+
+* Mere survival is insufficient. The majority of 100, 010 and 001 is 000,
+  a zero-mistake negative instance of the abstract problem.
+* For 00, 01, 10 and the two coordinate projections, 00 has a rival under
+  each projection but no common rival. Regression.lean checks this distinction.
+* A large feasible hash range alone gives no useful accuracy guarantee.
+  The range query asks about existence up to a midpoint.
+* The singleton branch avoids using a positive lower bound on floor(5m/8).
+* Program-level examples exercise padding, a forward edge, a reserved unary
+  operand, invalid binary references, and contradictory exception histories.
+  The Python regressions exercise finite full voting and tiny isolation tests.
+  These examples are separate from kernel proofs.
 
 ## Prior art and publication risk
 

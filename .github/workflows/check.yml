@@ -1,5 +1,5 @@
 name: verify
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
@@ -8,8 +8,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: leanprover/lean-action@v1
-      - run: |
-          set -eo pipefail
-          lake env lean -DwarningAsError=true MCSP.lean | tee audit.log
-          ! grep -E 'sorryAx|^axiom ' audit.log MCSP.lean
-          python3 checks.py
+      - run: bash verify.sh

@@ -1,1 +1,7 @@
 .lake/
+
+*.aux
+*.log
+*.out
+*.fmt
+local.map

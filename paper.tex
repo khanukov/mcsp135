@@ -5,7 +5,7 @@
 \newtheorem{lemma}[theorem]{Lemma}
 \title{Mistake-driven streaming search for small circuits\\[3pt]\large Minimizing a simultaneous isolation certificate}
 \author{Research draft coordinated by Dmitry Khanukov}
-\date{14 December 2026 \quad v0.1.0}
+\date{14 December 2026 \quad v0.2.0}
 \begin{document}
 \maketitle
 \begin{abstract}
@@ -82,8 +82,7 @@ $256^d>140d^2$ by induction for $d\ge3$. Take roots.
 \section{Uniform reduction and proof of Theorem 1}
 Use the fixed language of Boolean circuits $F$ with two input blocks for
 which $\exists y\,\forall z\,F(y,z)=1$. Test nonemptiness of $V$ with
-a dummy universal block. Binary search the least feasible $k$ (append a
-zero row for monotonicity). Guess list and matrices in the existential block.
+a dummy universal block. Binary search the least feasible $k$ by asking whether any feasible range parameter is at most the midpoint. Guess list and matrices in the existential block.
 Check validity, consistency and a prescribed list prefix, and exclude
 the counterexample of Lemma 3 in the universal block. Extend the prefix
 by zero whenever feasible, one otherwise. Only the $KL$ list bits are
@@ -127,6 +126,67 @@ polynomial time in $(n,s)$ apiece including tape scans. Simulate local
 computations separately on the work tape. Count to $N$ with $n+1$ bits
 and check EOF before releasing an answer. Extra or missing bits yield
 a length error even after early rejection. Summation proves Theorem 1.
+\section{Machine-checked result}
+\begin{theorem}[Typed decision queries]
+Let $1\le n\le s$. On every list of $2^n$ bits the one-symbol
+transition algorithm with the finite query semantics below either returns
+a valid code whose parser gives every requested bit or reports failure
+and no such code exists. All queries on the executed path are compact
+in the sense below, and their number is at most $2094nL^2$.
+\end{theorem}
+
+\noindent The Lean declaration is \texttt{MCSP.Streaming.main}.
+Its proof does not assume a successful predictor, a probabilistic lemma,
+an oracle-correctness hypothesis or a conjecture about complexity classes.
+The input code format uses big-endian fields, constants zero and one,
+input bits from least to most significant, and tags 00, 01 and 10
+for AND, OR and NOT. The parser validates unused bits, earlier wire
+references and output selection. Validity at address zero is equivalent
+to successful parsing at each address by \texttt{parseTotal}.
+
+The finite semantics answers four questions. A live query asks for a code
+consistent with the exceptions. A range query asks for some feasible
+$k$ up to the specified bound. A list-prefix query fixes $k$ and asks for
+an extension of the candidate prefix together with isolating matrices.
+A final prefix query asks for a valid code extending the prefix and
+agreeing with the decoder at every address. In the two middle questions
+the universal challenge is an address, a target tuple and $h$ possible
+rivals. The executable reference enumerates the finite blocks.
+Each query costs one in this model regardless of enumeration time.
+
+Compactness bounds the stored exception count by $3L$, addresses by $2^n$
+exclusively, predictor lengths by $KL$ with equality for complete lists,
+final prefixes by $L$, and range and prefix parameters by $D+1$ and
+$D+2$ respectively. These invariants are proved along the actual path.
+With $r=\lfloor\log(D+1)\rfloor+1$ the verified count is
+\[
+ (3L+1)(1+r+KL)+L+1 \le 2094nL^2.
+\]
+The factor $3L+1$ includes initialization. A separate theorem
+\texttt{checkedSpec} checks EOF and distinguishes malformed lengths.
+
+\paragraph{Constructive alternatives used in Lean.}
+For Lemma 2 give each heavy labelled address weight two to the power
+of the number of sample votes against it, and all others zero.
+Averaging the next vote gives a multiplier at most $11/8$ since at most
+$3/8$ of codes oppose a heavy label. Choose a vote no worse than the
+average. Starting from at most $2^{n+1}$, the total after $K$ votes
+is below $2^{128(n+1)}$ by $2\cdot11^{256}<2^{127}8^{256}$.
+A wrong majority would violate this bound. All inequalities use integers.
+For Lemma 3 each unequal pair collides under exactly half the rows.
+Among outstanding ordered rival pairs, choose a row retaining at most
+half. After $k$ rows, at most half of the outstanding target tasks can
+still have a rival, since each began with at most $2^k/2$ rivals.
+Repeat for $h$ matrices. Fewer than $2^h$ initial tasks ensure none remain.
+For singleton spaces every nonempty sample votes correctly.
+
+\paragraph{Verification boundary.}
+Theorem 5 concerns the typed decision tree and its concrete finite
+semantics. The uniform compilation into a fixed circuit-truth language,
+its bit-level machine costs, work-tape simulation and the decoder gate
+estimate in Theorem 1 are paper proofs. The next two sections are also
+paper proofs. Exhaustive enumeration is unsuitable for measuring the
+oracle-machine running time.
 \section{What the mistake rate means}
 For $s=2^{\lceil\sqrt n\rceil}$ and large $n$ the optimal worst-case
 deterministic mistake count on realizable tables is $\Theta(s\log s)$.
@@ -192,7 +252,7 @@ and Williams, Algorithm 1, merge successive blocks of order $s\log s$,
 with stronger local resource guarantees and support for oracle circuits.
 We trade these guarantees for few decision calls. Isolation uses classical
 hashing ideas from approximate counting. Priority for this combination
-remains open. Only the abstract streaming core has been checked in Lean.
+remains open. The precise scope of the Lean proof is given in Section 4.
 AI assistance was used in derivation, writing and code.
 \small
 \begin{thebibliography}{9}
