@@ -1,4 +1,4 @@
-import MCSP.Verified
+import MCSP.Trace
 open MCSP
 -- NOT input zero. The output wire is 3.
 #guard parse 1 1 [false,true,true,true,true,false,true,false,false,false] 0 == some true
@@ -50,3 +50,30 @@ def portTrace : Nat → Device.State
 #guard (match portTrace (2*firstQ.length+3) with
    | .ready z bs => z == (Driver.trace 1 1 [false,true] 1).1 && bs == [false,true]
    | _ => false)
+
+-- Concrete quantified circuits, including malformed words and illegal references.
+open MCSP.Logic
+def smallQ : Circuit := ⟨1,1,[⟨.join,2,3⟩],4⟩
+def xorQ : Circuit := ⟨1,1,[⟨.xor,2,3⟩],4⟩
+#guard circuitTruth (Logic.serialize smallQ)
+#guard !circuitTruth (Logic.serialize xorQ)
+#guard !circuitTruth (Logic.serialize smallQ ++ [true])
+#guard !circuitTruth (Logic.serialize ⟨0,0,[⟨.join,2,1⟩],2⟩)
+#guard Tape.evaluate xorQ [true] [false] 5
+#guard !Tape.evaluate xorQ [true] [true] 5
+def shared : F := .bank [O (.pin (.y 0)) (.pin (.u 0))] (A (.reg 0) (.reg 0))
+#guard (build 1 1 shared).net.length == 2
+#guard circuitTruth (Logic.serialize (build 1 1 shared))
+def generated := Emit.runFor 1 1 (Emit.init 1 1 shared) 100
+#guard generated.todo.isEmpty && generated.rev.length == 2
+#guard (Print.runFor (Print.start smallQ) 60).data == Logic.serialize smallQ
+#guard circuitTruth (Logic.serialize (compiler 0 0 (.live [(0,true)])))
+#guard !circuitTruth (Logic.serialize (compiler 0 0 (.live [(0,false),(0,true)])))
+#guard (compiler 1 1 (.live [(0,false)])).eval (List.replicate 10 false) [false]
+#guard !(compiler 1 1 (.live [(0,true)])).eval (List.replicate 10 false) [false]
+-- Oversized register and input indices use out-of-range sentinels.
+def farPins : F := .bank [(.pin (.y 100000))] (E (.reg 99999) (.pin (.u 123456)))
+#guard largest (narrow 1 2 6 farPins) == 6
+#guard Logic.serialize (build 1 2 (narrow 1 2 6 farPins)) == Logic.serialize (build 1 2 farPins)
+#guard Snapshot.dump (.main (.ready [true] [false])) == Snapshot.dump (.main (.ready [true] []))
+#guard Snapshot.dump (.main (.ready [true] [])) != Snapshot.dump (.main (.ready [false] []))

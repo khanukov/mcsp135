@@ -97,9 +97,9 @@ theorem polyEnvelope : Poly envelope := by
   exact add (add (add (add (add (add (add (add callsPoly fieldPoly) yes) no)
     memPoly) storagePoly) traffic) gates) (mul callsPoly fieldPoly)
 
-theorem subpower (m : Nat) : ∃ R, ∀ n r : Nat, R ≤ r → (r-1)^2 < n → n ≤ 2^r →
-    (envelope n (2^r))^m < 2^n := by
-  obtain ⟨d,h⟩ := polyEnvelope
+theorem subpowerOf {f : Nat → Nat → Nat} (poly : Poly f) (m : Nat) : ∃ R, ∀ n r : Nat, R ≤ r → (r-1)^2 < n → n ≤ 2^r →
+    (f n (2^r))^m < 2^n := by
+  obtain ⟨d,h⟩ := poly
   refine ⟨4*(d*m)+3,fun n r large lo hi => ?_⟩
   have baseLe : n + 2^r + 2 ≤ 2^(2*r) := by
     have e : 2 ≤ 2^r := Nat.le_trans (by decide : 2 ≤ 2^2)
@@ -116,6 +116,9 @@ theorem subpower (m : Nat) : ∃ R, ∀ n r : Nat, R ≤ r → (r-1)^2 < n → n
     (Nat.le_trans (h n (2^r)) (Nat.pow_le_pow_left baseLe d)) m) ?_
   rw [← Nat.pow_mul,← Nat.pow_mul]
   exact Nat.pow_lt_pow_of_lt (by decide) e
+
+theorem subpower (m : Nat) : ∃ R, ∀ n r : Nat, R ≤ r → (r-1)^2 < n → n ≤ 2^r →
+    (envelope n (2^r))^m < 2^n := subpowerOf polyEnvelope m
 
 #print axioms subpower
 end MCSP.Growth

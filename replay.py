@@ -22,7 +22,7 @@ def flatten(root):
 
 with tempfile.TemporaryDirectory(dir=".") as tmp:
     root = Path(tmp).resolve()
-    (root/"Single.lean").write_text(flatten("MCSP.Verified"))
+    (root/"Single.lean").write_text(flatten("MCSP.Trace"))
     subprocess.run(["lean","-t","0","-DwarningAsError=true","-o","Single.olean","Single.lean"],
                    cwd=root,check=True)
     env = dict(os.environ, LEAN_PATH=str(root), LEAN_ABORT_ON_PANIC="1")

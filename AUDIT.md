@@ -1,11 +1,15 @@
-# Proof ledger for v0.3.0
+# Proof ledger for v0.4.0
 
-The main statement is [MCSP.endToEnd](MCSP/Verified.lean). Its input
-conditions are 0 < n, n ≤ s and bs.length = 2^n. The predicate integrated
-expands to a bounded run from the initial packed state to a halt with empty
-input. Success includes legality and bitwise agreement under the parser.
-Rejection excludes every legal agreeing code. The resource envelope and
-the length of a decoder code have a common polynomial majorant.
+The principal result is [MCSP.binarySearchMachine](MCSP/SnapshotBound.lean).
+Its input hypotheses are 0 < n, n ≤ s and a table of exactly 2^n bits.
+[provedSearch](MCSP/Main.lean) requires a path from the initial controller
+to a halt with empty input. It bounds transitions and actual oracle calls.
+The success branch gives validity and bitwise agreement under the parser.
+The rejection branch excludes every legal agreeing code. The predicate
+Timed.Path checks safeAt at every state, including the endpoints. The same
+exponent bounds the state encoding length and the time multiplier.
+[Timed.causal and Timed.trafficCap](MCSP/Trace.lean) prove one-symbol
+access and the total communication bound for this machine.
 
 The only axioms used are propext, Classical.choice and Quot.sound or
 subsets thereof. Choice appears in an intermediate proposition-valued
@@ -33,6 +37,15 @@ The argument makes no choice-free claim.
 | Combined trace | Integrated.one, iterate, complete | Every write and erasure on the binary controller run, with bounds throughout |
 | Polynomial and subpower bounds | Growth.polyEnvelope, subpower, Verified.squareBound | Explicit arithmetic including the specialization r = ceil(sqrt(n)), s = 2^r |
 | Theorem 6 | Verified.endToEnd, endToEndSmall, fixedWidths | Exact answer, combined run, polynomial resources, bit-coded decoder and block widths on arbitrary strings |
+| Symbolic tests | Interpreter.parseSpec, Threshold.panelSpec, Matrix.judgeSpec | Operands, validity, threshold votes and independent rivals on variable bits |
+| Zero-row padding | Padding.rangeSpec, Layout.normalSpec, Layout.matrixSpec | Reduces a range query to an exact row count and proves each resulting block semantics |
+| Quantified circuits | Flatten.emitSpec, CircuitTruth.circuitSpec, compilerCorrect | Two constants, quantified input wires, legal earlier references, canonical binary serialization |
+| Polynomial size | PriceBound.matrixCost, CircuitTruth.compilerSize, Reduction.lowerPoly | Expression, gate and bit bounds. The reduction covers every string parsed by the total binary interface |
+| Executed compiler | Narrow.narrowBuild, Emitter.builds, Printer.progress, CircuitMachine.compileRun | Clipping preserves the exact emitted net. Stack generation, register scans, printing and port operations are counted |
+| Finite-control evaluator | WorkTape.circuitRun, Main.gateVerifier, Prediction.compute | Work-head movements and cells on an explicit instruction stream for each assignment or prediction |
+| Timed search | Prediction.simulate, Main.compiledSearch, compiledSmall | Live predictions are replaced by tape executions along the actual controller path |
+| Storage | Footprint.costedSearch, BitSpace.scalarBound, Snapshot.lossless, SnapshotBound.compactDump | Bounds both field counts and values. A concrete unary-token binary dump retains every field outside the unread stream |
+| Theorem 7 | SnapshotBound.binarySearchMachine, Trace.causal, Trace.trafficCap | Exact search with a fixed two-block circuit truth oracle, one-bit access, polynomial retained bits, polynomial total query length and N times polynomial transitions |
 
 The first component of each reference above is the file in MCSP/.
 [verification.txt](verification.txt) lists fully qualified names.
@@ -43,44 +56,63 @@ The resource bounds on the combined run assume the specified input length.
 
 ## What the clocks count
 
-A ready step decodes the packed state and executes one local action. An input
-action sees EOF or one bit. A query action sets up the pending bit string.
-The write and clear modes leave the stream untouched. The device sends one
-bit per step, receives the answer once, clears one bit per step and resumes
-from the old state and the reply. A request of b bits costs 2b+3 steps.
-Run records a bound at every state, including while a request is split
-between the pending bits and the query stack. Only the answer transition
-adds one to the call count.
+In Theorem 6 the binary controller writes and erases one bit at a time.
+A b-bit request costs 2b+3 steps. Its fixed language parses unary parameters
+and a two-bit tag, and interprets four families of tests. The block lengths
+are polynomial even for malformed requests.
 
-The fixed binary oracle parses unary parameters and a two-bit tag. Its
-test inspects individual candidate codes, tuples, matrices and rivals.
-The block lengths are polynomial even for malformed requests. No efficiency
-claim follows from evaluating the quantified blocks by enumeration.
+Theorem 7 compiles those tests to one circuit language. The legality check
+requires the exact serialization of a circuit, earlier references and
+a valid output. For a valid circuit the answer is an existential assignment
+followed by universal agreement on the designated wire. This finite
+functional interpretation is the only oracle used at the port. The
+implementation charges a single oracle answer and counts every bit written
+and erased. It does not run the exponential reference enumerator locally.
+
+For D expression nodes the emitter uses at most D(D+6) stack steps.
+A b-bit circuit with g gates needs at most b+4g+5 printer steps.
+For a listing with a total of w wires, the evaluator uses at most w
+work cells and w(6w+3)+w+2 steps. A live prediction pauses the input
+until the evaluator halts. On any nonempty suffix Timed.causal lets the
+step run on the first bit alone and append the remaining bits unchanged.
+The remaining input after this isolated step is empty or that same bit.
+
+Each retained state has a binary dump. Snapshot.record tags constructors,
+preserves list boundaries and includes both halves of the work tape.
+Snapshot.dump assigns a unary string with a terminating zero to each
+token. For J slots and maximum scalar M the length is at most (J+1)(M+32).
+The dump together with the unread stream is injective. This bound does
+not measure scratch used internally while computing the next state.
 
 ## Outstanding obligations
 
-1. **Uniform circuit truth.** Implement a compiler from the four tests to
-   ordinary quantified Boolean circuit descriptions. Prove correctness
-   under existential and universal quantification, polynomial output length
-   and polynomial uniform construction time. The code for the archive decoder
-   has a proved existence and size bound. This leaves the tests with variable
-   code, matrix and challenge bits, and a costed construction procedure.
-2. **Work tape.** Refine every local instruction, including state decoding,
-   prediction, request generation and re-encoding, to a work-tape computation.
-   Bound its scratch space and time. Compose those bounds with the verified
-   run to obtain polynomial space and 2^n times polynomial time for Theorem 1.
-3. **Further results.** The sharp worst-case mistake rate and conditional
+1. **Uniform local time.** The matrix expression and initial prediction
+   listing are built in compound operations. A finite-alphabet implementation
+   must generate them from the packed state with a polynomial clock.
+   The formal gate emitter starts from a completed expression. The formal
+   evaluator starts with a completed listing.
+2. **Whole-client tape simulation.** Implement arithmetic, packing, decoding,
+   register and list operations, and all temporary copies on bounded work
+   storage. Prove a uniform polynomial overhead per action including
+   initialization and final output, then compose with the run in Theorem 7.
+   The retained-state encoding and per-evaluator tape bounds alone do not
+   prove this scratch and time claim for Theorem 1.
+3. **Additional paper results.** The sharp mistake rate and conditional
    transfers in Sections 5 and 6 have paper proofs only. The PRF and predictor
    implications explicitly assume their respective antecedents.
 
 ## Reproducibility audit
 
-The command bash verify.sh checks 241 explicitly named theorems with
+The command bash verify.sh checks 482 explicitly named theorems with
 #print axioms and rejects unapproved dependencies. The replay script flattens
 the complete module import graph in dependency order to avoid collisions
 between private auxiliary names. It recompiles from source and uses
 Lean.Environment.replay over a fresh Init and Std environment, checking
-the presence of the main roots. Generated declarations marked unsafe or
+the presence of the main roots. Lean 4.19 stores the regenerated nested
+recursor MCSP.Logic.F.rec_1 in the kernel index alone during replay.
+Replay.lean compares its complete recursor information directly there
+against the compiled declaration and fails on absence or inequality.
+Generated declarations marked unsafe or
 partial are excluded by this second pass. Their count is reported. The
 source audit rejects unsafe or partial declarations in the proof files.
 Replay uses the Lean kernel of the pinned toolchain, so it supplies no
@@ -130,7 +162,7 @@ and approximate counting.
 [MCSP-136](https://github.com/khanukov/mcsp136) also studies sparse
 second-level queries with voting panels. [MCSP-138](https://github.com/khanukov/mcsp138)
 uses a proper median predictor and reports a deterministic O(L²) call bound
-in its model. These drafts make a standalone claim of the best call count
+with three quantifier blocks in its model. These drafts make a standalone claim of the best call count
 inappropriate. A joint presentation should compare access models, the
 construction of the predictor and the size of the quantified tests. Separate
 deposits should cross-reference each other and explain the overlap.

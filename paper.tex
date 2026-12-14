@@ -1,12 +1,12 @@
 \documentclass[11pt]{article}
 \usepackage[margin=1in]{geometry}
 \usepackage{amsmath,amssymb,amsthm,hyperref}
-\hypersetup{pdftitle={Mistake-driven streaming search for small circuits},pdfsubject={MCSP-135, v0.3.0},hidelinks}
+\hypersetup{pdftitle={Mistake-driven streaming search for small circuits},pdfsubject={MCSP-135, v0.4.0},hidelinks}
 \newtheorem{theorem}{Theorem}
 \newtheorem{lemma}[theorem]{Lemma}
 \title{Mistake-driven streaming search for small circuits\\[3pt]\large Minimizing a simultaneous isolation certificate}
 \author{Research draft coordinated by Dmitry Khanukov}
-\date{14 December 2026 \quad v0.3.0}
+\date{14 December 2026 \quad v0.4.0}
 \begin{document}
 \maketitle
 \begin{abstract}
@@ -16,9 +16,10 @@ a hash range shared by all disagreement sets after taking Cartesian powers.
 This avoids estimating the number of surviving circuits. An archive of failed
 predictions supports random access and exact final synthesis. Lean verifies
 the binary controller, at most $2094nL^2$ answers for code length $L$,
-the two quantified blocks of a fixed oracle, communication and decoder
-gate bounds. The uniform circuit compiler and the work-tape time analysis
-are mathematical arguments outside the formal proof.
+a compiler to a fixed two-block Boolean circuit language, and polynomial
+bounds on circuit size and binary state length in a mixed machine model. We verify
+a finite-control work-tape evaluator. The time and scratch bounds for
+simulating the entire client on one work tape use a separate paper argument.
 \end{abstract}
 \section{Model}
 Given unary parameters $s\ge n\ge1$, read $N=2^n$ bits in increasing binary address
@@ -93,23 +94,23 @@ the counterexample of Lemma 3 in the universal block. Extend the prefix
 by zero whenever feasible, one otherwise. Only the $KL$ list bits are
 recovered. Matrices may change between questions. This costs at most
 $1+\lceil\log(D+2)\rceil+KL$ calls per attempt.
-Here are details of the uniform compilation. Hardwire the header,
-exceptions, prefix and any supplied archive. For a range question bounded
-by $j$, introduce $j+1$ selector bits. Check that exactly one is set and
-form the disjunction over $k=0,\ldots,j$ of the corresponding selected
-tests. Use one list and a rectangular $h$ by $j$ by $D$ bank of matrix
-bits. Test $k$ uses the first $k$ rows per matrix. This also handles
-$k=0$ with empty products of equality tests. The universal block,
-$n+(h+1)D$ bits, is common to all cases. Thus the selector is fixed
-before any challenge is seen.
 
-For each code, compare its gate count against $s$. Unroll $s$ slots.
+A range query admits a simplification. At midpoint $j$, ask for a
+certificate with exactly $j$ rows per matrix and an empty list prefix.
+A witness using $k\le j$ rows extends by prepending $j-k$ zero rows
+to every matrix. This preserves every collision relation, including
+when $k=0$. The converse uses $k=j$. The existential block thus has
+$KL+hjD$ bits and the universal block $n+(h+1)D$ bits. The same
+format works for list prefixes.
+
+For each code, branch over $0,\ldots,s$ possible gate counts, enforcing
+agreement with the first field. Unroll the specified number of slots.
 For an active slot select wires by comparing operand fields with each
 available wire number and OR-ing the matching values. Require legal
 indices and tags, test the reserved operand of NOT, and check zero bits
 on every inactive slot. Check the output index against the actual
 gate count. Reuse this evaluator at the challenge address and at each
-stored exception, using at most $1+3L$ evaluations per code. Unroll the
+stored exception. A separate check tests legality at address zero. Unroll the
 disagreement check on $t$ codes for each of $h+1$ tuples and on the
 $K$ list members. For each matrix compare at most $j$ pairs of row
 parities on $D$ bits. XOR uses a constant number of gates. Reject
@@ -122,7 +123,7 @@ Every loop here has polynomial extent and nesting depth bounded by a
 constant. Enumerate the gates in construction order, using a table of
 wire numbers of logarithmic width in the final gate count. Sequential
 scans of this table for each operand still take polynomial total time.
-A fixed prefix query omits the selector. A live query uses just one code
+A live query uses just one code
 and the exception tests. The last query uses the decoder below.
 
 Start with no exceptions. Build a predictor. On a correct prediction retain
@@ -250,7 +251,8 @@ Each legal object has a padded encoding and every block decodes to an
 object in its domain. This gives equivalence with the four finite tests.
 The block lengths are polynomial in $n+s+2$ and the two unary headers
 ensure $n+s\le |z|$. Formal block lengths concern the binary language.
-The selector construction in Section 3 may use a different encoding.
+The flat circuit construction below uses zero-row padding to eliminate
+the existential choice of $k$ from the range witness.
 
 \paragraph{One execution.}
 The controller retains either a stream state, restart state, bisection
@@ -268,7 +270,7 @@ bound and $CQ$. Each summand has a polynomial majorant. For
 $r=\lceil\sqrt n\rceil\ge4$ we have $n\le r^2\le 2^r$. Hence any fixed
 power of the majorant is eventually below $2^{(r-1)^2}$.
 
-\paragraph{Decoder and verification boundary.}
+\paragraph{Decoder.}
 The gate proof builds a directed acyclic graph of Boolean functions.
 Each new wire uses only inputs, constants or previously available wires.
 It verifies evaluation, threshold counting, comparisons and selection.
@@ -277,14 +279,117 @@ per gate, and fills the unused tail with zeros. The original parser
 returns the decoder value at every address. This establishes existence
 of a legal code, with a polynomial bound on its length.
 
-Theorem 6 leaves
-two obligations for the full machine claim of Theorem 1. One is to
-compile all local oracle tests to ordinary circuit descriptions with
-verified polynomial construction cost. The other is to simulate each
-local controller operation on a work tape with verified time and scratch
-bounds. The finite reference evaluates quantified blocks exhaustively.
-Its runtime cannot be charged as polynomial. Sections 5 and 6 are
-mathematical arguments outside the verification.
+\begin{theorem}[Compiled search]
+For $1\le n\le s$ and every table of length $N$, the transition system
+defined below returns an exact answer using at most $2094nL^2$ queries
+to one fixed $\exists\forall$ Boolean circuit truth language. There is
+an absolute $d$ such that $B=(n+s+2)^d$ bounds the length of a lossless binary
+encoding of each state excluding the unread input, the length of a
+serialized query and the sum of query lengths.
+The number of transitions is at most $NB$. For
+$s=2^{\lceil\sqrt n\rceil}$ the verified time bound is $N^{1+o(1)}$
+in this model.
+\end{theorem}
+
+\noindent The main Lean declaration is \texttt{MCSP.binarySearchMachine}.
+It uses the same parser for positive and negative answers as Theorem 5.
+The specialization is \texttt{MCSP.compiledSmall}. The declaration
+\texttt{MCSP.gateVerifier} treats individual oracle assignments.
+
+\paragraph{Circuit truth.}
+Number the wires starting at zero with the two constants, then the
+existential and universal inputs. Each subsequent gate has two earlier
+sources and one of four operations, AND, OR, equality or exclusive OR.
+Negation uses exclusive OR with one. These gates are for the oracle
+predicate only. The gate budget on the returned MCSP witness still uses
+the basis of Section 1. The circuit string contains the two input counts,
+output index and gate count in unary, then each gate in order as two tag
+bits and two unary indices. The language rejects noncanonical encodings
+and out-of-range operands or outputs. It accepts a legal string exactly
+when some assignment to the first input block makes the designated wire
+true for every assignment to the second block.
+
+\paragraph{Compilation.}
+The syntax of \texttt{Logic.F} includes local registers. A new bank
+evaluates a row from the old registers and gives the resulting row
+to its body. For each candidate gate count, the parser maintains
+separate validity and value bits. At each slot a multiplexer selects
+previous wires using the operand fields. For a panel, register $j$
+records whether at least $j$ true votes have been seen. On a new vote
+$v$, replace each positive-index register $r_j$ by
+$r_j\lor(v\land r_{j-1})$ and keep $r_0$ true. Sharing a row keeps this
+construction polynomial. Dot products use AND and parity. The rival
+test checks every indicated tuple against the same target.
+The range normalization above preserves truth. The other three queries
+keep their block meanings pointwise. This is formalized in
+\texttt{matrixSpec} and \texttt{rangeSpec}.
+
+The compiler traverses the expression in order, keeps the wire numbers
+for each register bank and emits one binary gate at each operation.
+The invariant is that every saved number addresses an earlier wire
+with the value of the corresponding local register. The output is a flat
+list. Theorem \texttt{Logic.lowerPoly} proves equivalence and polynomial
+output length on \emph{every} binary request to the language of Theorem 6.
+It covers even strings outside the image of the query encoder.
+
+\paragraph{Accounting.}
+Let $D_0$ be the polynomial bound on expression nodes from
+\texttt{Logic.matrixCost}. The explicit emitter takes at most
+$D_0(D_0+6)$ stack steps. Lookup scans one register per step.
+Writing an encoded circuit of length $b$ with $g$ gates into a buffer
+takes at most $b+4g+5$ printer steps. Transfer to the query port charges
+each bit written and erased and one transition for the oracle answer.
+The controller retains its packed state during this process.
+
+For each live prediction a separate finite-control evaluator reads a
+one-way program listing and scans a two-way work tape. Its listing marks
+each gate and ends with an output request. For $w$ initial wires and $g$
+gates, let $a=w+g$. A unary operand moves the tape head to the requested
+wire, and the head returns after reading it. The result is appended by
+sweeping to the end and back. The proof bounds the tape by $a$ cells
+and the time by $a(6a+3)+a+2$. The same evaluator checks individual
+assignments to a compiled oracle circuit. The search charges a single
+oracle answer, with no enumeration on the client.
+
+A transition is one controller action, emitter action, printer action,
+port action or evaluator move. A stored slot counts a bit, a gate field,
+an index or a syntax component as specified by \texttt{footprint}.
+The unread input and fixed parameters are excluded. The proof charges
+copied register lists in the emitter. The time bound follows by composing
+the per-prediction bound with the controller and query counts. In the
+stated specialization the explicit polynomial resource majorant raised
+to any fixed power is eventually less than $N$.
+
+\paragraph{Binary states.}
+An out-of-range input reference reads zero. Replace every such index
+by the corresponding block length. An out-of-range register reference
+also reads zero, and every register row has length at most $D_0$.
+Clipping register indices at $D_0$ therefore preserves the emitted
+gate list and output number exactly (\texttt{narrowBuild}).
+Starting from this normalized expression, the largest scalar in the
+emitter after $t$ transitions is at most $2+m+u+D_0+t$, where $m,u$
+are the input counts. At most one wire is allocated per step.
+Printer indices are bounded by the remaining printer cost because
+each is printed in unary.
+
+Write $J$ for the slot count and $M$ for the largest scalar, taking
+zero when there are none. Serialize the mode, saved bits, registers,
+gate lists, expression trees and tape contents in field order. List
+boundaries and constructors have distinct tags in their local types.
+Represent every token $i$ by $1^i0$. The Lean proof shows that the
+result has length at most $(J+1)(M+32)$. Equal dumps and equal unread
+input imply equal states, including the position of the work head.
+This gives the bit bound even when list sharing is discarded.
+
+\paragraph{Remaining machine refinement.}
+Theorem 7 counts constructing the initial expression in a controller
+action. This includes laying out a predictor program for the tape
+evaluator. Packing, unpacking, index arithmetic and operations on
+immutable lists also use the stated action model. The state encoding theorem bounds retained
+data between actions. Section 3 supplies the ordinary polynomial
+simulation argument for these local operations. A Lean derivation of
+all such actions on one finite-alphabet work tape with explicit scratch
+and step bounds remains open. Sections 5 and 6 are paper arguments.
 
 \section{What the mistake rate means}
 For $s=2^{\lceil\sqrt n\rceil}$ and large $n$ the optimal worst-case
@@ -359,11 +464,21 @@ Two related drafts in the same project overlap with the search result.
 \href{https://github.com/khanukov/mcsp136}{MCSP-136} also uses voting
 lists and second-level queries.
 \href{https://github.com/khanukov/mcsp138}{MCSP-138} uses a proper
-median predictor and has a quadratic deterministic call bound in its
-model. The focus here is the minimum simultaneous isolation range
+median predictor and has a quadratic deterministic call bound with
+three quantifier blocks in its model. The focus here is the minimum simultaneous isolation range
 and its verified binary implementation. We make no priority, optimal
 query complexity or complexity class separation claim.
 AI assistance was used in derivation, writing and code.
+\paragraph{Reproduction.}
+The accompanying \href{https://github.com/khanukov/mcsp135}{source repository}
+contains the formal development and a declaration index in
+\texttt{AUDIT.md}. Run \texttt{bash verify.sh} with Lean 4.19.0 and Python 3.
+The script checks the stated roots, audits their logical dependencies,
+and replays safe declarations in a fresh environment of the same Lean kernel.
+The tests include illegal circuits, contradictory requirements and
+out-of-range register indices. The correctness statements quantify over all admissible
+inputs without relying on those examples.
+
 \small
 \begin{thebibliography}{9}
 \bibitem{l} N. Littlestone. Learning quickly when irrelevant attributes abound. Machine Learning 2 (1988).

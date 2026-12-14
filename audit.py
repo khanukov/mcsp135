@@ -7,6 +7,7 @@ theorems = []
 for path in sources:
     stack = []
     for line in path.read_text().splitlines():
+        line = line.removeprefix("@[simp] ")
         if line.startswith("namespace "):
             stack.append(line.split()[1])
         if line.startswith("end "):
@@ -18,7 +19,7 @@ for path in sources:
     assert not stack, path
 with tempfile.TemporaryDirectory() as tmp:
     file = Path(tmp) / "Review.lean"
-    file.write_text("import MCSP.Verified\n" + "".join("#print axioms " + t + "\n" for t in theorems))
+    file.write_text("import MCSP.Trace\n" + "".join("#print axioms " + t + "\n" for t in theorems))
     out = subprocess.check_output(["lake","env","lean","-DwarningAsError=true",str(file)],text=True)
 print(out,end="")
 for name in theorems:
