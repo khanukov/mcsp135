@@ -1,0 +1,207 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,hyperref}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\title{Mistake-driven streaming search for small circuits\\[3pt]\large Minimizing a simultaneous isolation certificate}
+\author{Research draft coordinated by Dmitry Khanukov}
+\date{14 December 2026 \quad v0.1.0}
+\begin{document}
+\maketitle
+\begin{abstract}
+We give a deterministic one-pass reduction for exact threshold circuit search.
+A short majority list predicts a whole table. To select the list we minimize
+a hash range shared by all disagreement sets after taking Cartesian powers.
+This avoids estimating the number of surviving circuits. An archive of failed
+predictions supports random access and exact final synthesis. The resource
+of interest is the number of decision calls at polynomial local cost.
+\end{abstract}
+\section{Model}
+Given unary $s\ge n\ge1$, read $N=2^n$ bits in increasing binary address
+order. Use free inputs and constants, arbitrary fanout, binary AND and OR,
+unary NOT, counting gates. Number constants first, then inputs and gates in
+topological order. With $w=\lceil\log_2(n+s+2)\rceil$ use $w$ bits each
+for gate count and output and $s$ slots of two operation bits and two
+$w$-bit operands. Reserve one tag, require zero unused slots and unary
+second operands, reject invalid references. Thus $L=2w+s(2+2w)$.
+Distinct codes have separate votes. All logarithms below are binary.
+\begin{theorem}
+A uniform deterministic machine returns a valid code of size at most $s$
+computing the table or reports that none exists. It uses at most $3L+1$
+predictor attempts and one final search, $O(nL^2)$ decision calls to
+$\Sigma_2$ circuit truth, polynomial query length and work space in $(n,s)$,
+and $N\,\mathrm{poly}(n,s)$ time. During live phases the processed prefix
+has an oracle-free polynomial-time random-access decoder.
+\end{theorem}
+The argument extends to nonempty polynomial-time recognizable families
+of polynomial-length codes with polynomial-time evaluation.
+\section{Choosing a predictor}
+Let $V$ contain valid codes consistent with recorded mistakes, $m=|V|>0$.
+For an odd list of $K=256(n+1)+1$ members of $V$ with repetitions, let
+$H$ denote its majority and $A_x=\{c\in V:c(x)\ne H(x)\}$.
+\begin{lemma}
+Some list satisfies $\max_x |A_x|\le5m/8$.
+\end{lemma}
+\begin{proof}
+Draw independently and uniformly from $V$. For each address with a side
+of mass greater than $5/8$, the chance of voting against that side is at
+most $\exp(-K/32)$ by one-sided Hoeffding with deviation $1/8$.
+The sum over $2^n$ addresses is below one. Elsewhere either vote works.
+\end{proof}
+Put $d=n+L+1$, $t=32d$, $D=tL$, $h=n+D+2$.
+For $0\le k\le D+1$ guess $h$ binary $k$-by-$D$ matrices $M_i$.
+Require for every $x$ and $u\in A_x^t$ that some $M_i$ isolates $u$
+in $A_x^t$, meaning no other tuple there has the same image over $\mathbb F_2$.
+\begin{lemma}
+For $a=\max_x |A_x|$, certificates exist if $2^k\ge2a^t$.
+Any certificate implies $a^t\le h2^k$. Verification of a guessed list
+and matrices uses only a universal block with polynomial-time tests.
+\end{lemma}
+\begin{proof}
+For a uniform matrix each nonzero difference maps to zero with probability
+$2^{-k}$ by row independence. For fixed $(x,u)$ the chance of any collision
+is at most $(a^t-1)2^{-k}\le1/2$. Failure under all independent matrices
+has probability at most $2^{-h}$. Union over at most $2^{n+D}$ pairs
+gives at most $1/4$. Conversely map each tuple at fixed $x$ to its first
+isolating index and image. This is injective. A violation consists of
+$x,u$ and one rival $v_i\ne u$ per matrix, all tuples in $A_x^t$,
+with $M_i u=M_i v_i$. Rivals may coincide with one another.
+\end{proof}
+\begin{lemma}
+At the least feasible $k$ over all lists and matrices every feasible list
+has $|A_x|\le3m/4$ simultaneously.
+\end{lemma}
+\begin{proof}
+If the list of Lemma 2 has maximum zero, all codes agree everywhere.
+Otherwise its maximum $a_0\ge1$ yields a feasible
+$k_0=\lceil\log(2a_0^t)\rceil\le D+1$. At the optimum,
+$a^t\le h2^{k_0}\le4h(5m/8)^t$.
+Now $4h\le140d^2<(6/5)^{32d}$ since $(6/5)^4>2$ and
+$256^d>140d^2$ by induction for $d\ge3$. Take roots.
+\end{proof}
+\section{Uniform reduction and proof of Theorem 1}
+Use the fixed language of Boolean circuits $F$ with two input blocks for
+which $\exists y\,\forall z\,F(y,z)=1$. Test nonemptiness of $V$ with
+a dummy universal block. Binary search the least feasible $k$ (append a
+zero row for monotonicity). Guess list and matrices in the existential block.
+Check validity, consistency and a prescribed list prefix, and exclude
+the counterexample of Lemma 3 in the universal block. Extend the prefix
+by zero whenever feasible, one otherwise. Only the $KL$ list bits are
+recovered. Matrices may change between questions. This costs at most
+$1+\lceil\log(D+2)\rceil+KL$ calls per attempt.
+Unroll loops over slots, mistakes, matrices, rows and tuples. Select
+earlier wires by multiplexers, test each stored example, compute matrix
+products by AND and parity trees. All loops have polynomial bounds,
+including $hkD$ matrix bits and $(h+1)D+n$ challenge bits.
+No query enumerates the address space.
+
+Start with no exceptions. Build a predictor. On a correct prediction retain
+it unchanged. On a mistake at $i$, store the old list, $i$ and actual bit,
+add this example to the constraints and try again. If the space empties,
+reject after draining. Every true code survives. Each mistake retains at
+most three quarters by Lemma 4. After $3L$ mistakes the size is at most
+$2^L(3/4)^{3L}=(27/32)^L<1$, so the last possible mistake empties
+the space. This includes negative inputs.
+
+For address $x$ find the first cut $i\ge x$. Return its stored bit if equal
+and the old prediction otherwise. If none exists use the active list.
+Each interval before its cut contains only correct predictions, proving
+the invariant even for empty intervals. Fold cuts backwards using equality
+and less-than tests and two multiplexers per cut. Each list costs at most
+$Ks+2K^2$ gates by computing the threshold for at least $j$ votes among
+the first $i$ from the preceding row with one AND and one OR per cell.
+Comparisons with constants and selection cost at most $20n+20$ per cut
+by tracking equality and strict order from the high end. Thus
+$(3L+1)(Ks+2K^2+20n+20)$ gates suffice, with polynomial encoding length.
+
+Finally ask whether some valid code agrees with the decoder everywhere
+and recover it by prefix fixing in at most $L+1$ calls. This gives exactly
+the desired answers. Nonemptiness alone fails on the majority table 000
+of abstract codes 100,010,001. There are no mistakes and no witness.
+
+Archive space is $O(KL^2+nL)$ bits. Scratch and query space are polynomial
+and reusable. Use one pausable read-only input, a two-way work tape and
+a query tape with one-bit answers in one step. Charge writing and erasure.
+Initialization, evaluation, updates, each rebuild and final search take
+polynomial time in $(n,s)$ apiece including tape scans. Simulate local
+computations separately on the work tape. Count to $N$ with $n+1$ bits
+and check EOF before releasing an answer. Extra or missing bits yield
+a length error even after early rejection. Summation proves Theorem 1.
+\section{What the mistake rate means}
+For $s=2^{\lceil\sqrt n\rceil}$ and large $n$ the optimal worst-case
+deterministic mistake count on realizable tables is $\Theta(s\log s)$.
+Exact majority halves on errors, giving the upper bound with unrestricted
+computation. For the lower bound, on $q$ variables split off
+$b=\lfloor\log q\rfloor-1$ low bits. Generate all minterms for each group
+by extending prefixes with either literal at cost at most
+$2(2^{q-b}+2^b)+q$. Generate all low-bit functions by subset unions
+of low minterms, at most one gate per nonempty subset. Attach the chosen
+low function to each high minterm and OR the results at cost at most
+$2\cdot2^{q-b}$. Since $q/4<2^b\le q/2$ the total including
+$2^{2^b}$ subset gates is at most $20\cdot2^q/q$ for large $q$.
+Take $q=\lfloor\log(s\log s/64)\rfloor$. Then $q\le n$ and the cost
+is at most $s$. Every first $2^q$-bit labeling extends periodically.
+Opposing each deterministic prediction forces $2^q$ errors. Independent
+fair labels give expected $2^{q-1}$ errors for any randomized predictor,
+so some fixed table achieves at least that expectation. This does not
+lower-bound oracle calls of arbitrary streaming algorithms.
+
+\section{Conditional consequences}
+Suppose a total uniform oracle-free predictor on $n=r^2$, $s=2^r$
+runs in polynomial time in $s$ per round including setup and makes at
+most $B=csr$ mistakes on every positive table for fixed positive integer $c$.
+Oppose it for $B+1$ steps and pad with zeros to $2^q$ where
+$q=\lceil\log(B+1)\rceil$. For large $r$, $q\le n$.
+A size-$s$ circuit on the low $q$ bits would extend periodically and
+contradict the guarantee by causality. Lengths increase strictly eventually
+since $B(r+1)+1>2(B(r)+1)$. Try $r\le q$ to recognize them and output
+zero elsewhere. Regenerating the prefix takes $2^{O(q)}$ time, giving a
+language in E with circuit complexity $\Omega(2^q/q)$ infinitely often.
+Replacing $B$ by $cs^a$ for fixed positive integer $a$ gives
+$2^{\Omega(q)}$ on selected lengths, choosing the largest matching $r$
+if necessary.
+
+For advice of length at most $\ell$, simulate all strings as experts
+with initial unit weights, halving each mistaken expert and deleting
+it after more than $B$ errors. A wrong weighted vote retains at most
+three quarters of total weight. A good expert retains at least $2^{-B}$,
+so mistakes are at most $(B+\ell+1)/\log(4/3)$. Use integer weights
+scaled by $2^B$ and clock every expert. For $\ell=O(\log s)$ this is
+polynomial overhead for polynomial $B$. Use a default if all are deleted.
+
+For any fixed random tape the first $Q$ labels map bijectively to error
+vectors by sequential XOR with the current prediction. Under independent
+fair labels the error count is binomial. Assume a secure keyed Boolean PRF
+on $\lambda$-bit inputs against uniform probabilistic polynomial-time oracle
+distinguishers, with evaluation circuits of size at most $\lambda^a$ for
+large $\lambda$ and fixed positive integer $a$. Set $r=(a+1)\lceil\log\lambda\rceil$,
+embed $r^2$ bits by zero padding and hardwire the key. The restricted
+function fits size $s$. If a total polynomial-time predictor achieves
+a known polynomial budget $B$ with probability at least a fixed positive
+constant on each realizable table, query $Q=4B+\lambda$ distinct initial
+addresses, feasible eventually. Accept on at most $B$ errors. The random
+case has probability at most $\exp(-Q/8)$ by Hoeffding, while the keyed
+case retains constant success. For logarithmic advice take the union over
+polynomially many runs. This contradicts the stated PRF assumption.
+
+\section{Context and limits}
+Littlestone's mistake framework and Bshouty et al.'s randomized exact
+learning with NP and equivalence queries are close antecedents.
+Here the stream never supplies a global equivalence test. McKay, Murray
+and Williams, Algorithm 1, merge successive blocks of order $s\log s$,
+with stronger local resource guarantees and support for oracle circuits.
+We trade these guarantees for few decision calls. Isolation uses classical
+hashing ideas from approximate counting. Priority for this combination
+remains open. Only the abstract streaming core has been checked in Lean.
+AI assistance was used in derivation, writing and code.
+\small
+\begin{thebibliography}{9}
+\bibitem{l} N. Littlestone. Learning quickly when irrelevant attributes abound. Machine Learning 2 (1988).
+\bibitem{b} N. Bshouty, R. Cleve, R. Gavald\`a, S. Kannan and C. Tamon.
+Oracles and queries that are sufficient for exact learning. JCSS 52 (1996).
+\bibitem{m} D. McKay, C. Murray and R. Williams.
+Weak lower bounds on resource-bounded compression imply strong separations of complexity classes. STOC 2019. \url{https://doi.org/10.1145/3313276.3316396}
+\bibitem{s} L. Stockmeyer. On approximation algorithms for \#P. SIAM J. Comput. 14 (1985).
+\bibitem{h} W. Hoeffding. Probability inequalities for sums of bounded random variables. JASA 58 (1963).
+\end{thebibliography}
+\end{document}

@@ -1,0 +1,12 @@
+'MCSP.decode' depends on axioms: [propext, Quot.sound]
+'MCSP.exactSearch' depends on axioms: [propext, Quot.sound]
+'MCSP.mistakes' depends on axioms: [propext, Quot.sound]
+'MCSP.voteBound' depends on axioms: [propext, Quot.sound]
+'MCSP.survives' depends on axioms: [propext, Quot.sound]
+'MCSP.success' depends on axioms: [propext]
+'MCSP.budget' depends on axioms: [propext, Quot.sound]
+'MCSP.voteGood' depends on axioms: [propext, Quot.sound]
+'MCSP.splitCount' depends on axioms: [propext, Quot.sound]
+'MCSP.past' depends on axioms: [propext, Quot.sound]
+81760 pool/table pairs passed
+256 isolation tests passed
